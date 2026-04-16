@@ -1,0 +1,12 @@
+{
+  "records": [
+    {
+      "instruction": "Summarize the role of local cortical clusters.",
+      "output": "Local cortical clusters learn short-range temporal transitions and generate local prediction signals."
+    },
+    {
+      "title": "Sleep Consolidation",
+      "text": "Replay reintroduces temporally ordered events so permanence and routing parameters can be adjusted offline."
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+{"question": "What does the thalamic workspace do in DHE-v2?", "answer": "It prioritizes surprising or globally useful signals and broadcasts a sparse shared context."}
+{"question": "Why store phase tags during replay?", "answer": "They help preserve temporal ordering so sleep consolidation does not flatten distinct sequence positions into the same memory trace."}
+{"question": "Why prefer sparse routing over dense masks?", "answer": "Sparse routing avoids unnecessary work on inactive dimensions and reduces Python overhead in the MVP runtime."}

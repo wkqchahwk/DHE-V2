@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dhe-v2"
+version = "0.1.0"
+description = "Hierarchical temporal memory MVP with sparse global workspace and IP-ESN routing."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "numpy>=2.0",
+]
+
+[project.optional-dependencies]
+llama32 = [
+  "torch>=2.4",
+  "transformers>=4.45",
+  "sentencepiece>=0.2.0",
+  "safetensors>=0.4.5",
+  "huggingface_hub>=0.26",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
