@@ -315,16 +315,24 @@ The Colab runner performs:
 
 1. dependency installation
 2. `HF_TOKEN` setup
-3. dataset validation
-4. ingestion into the HTM memory stack
-5. one sleep consolidation pass
-6. one sample question/answer pass
-7. JSON report export to `data/reports/colab_run_summary.json`
+3. `llama32` backend verification
+4. dataset validation
+5. ingestion into the HTM memory stack
+6. one sleep consolidation pass
+7. one sample question/answer pass
+8. JSON report export to `data/reports/colab_run_summary.json`
 
 You can also run the same flow from a shell:
 
 ```bash
 PYTHONPATH=src python -m dhe_v2.cli.colab_run --root data/inbox
+```
+
+To fail fast unless the real LLaMA 3.2 backend is active:
+
+```bash
+PYTHONPATH=src python -m dhe_v2.cli.check_llama32 --require-live-backend
+PYTHONPATH=src python -m dhe_v2.cli.colab_run --root data/inbox --require-llama32
 ```
 
 ## Current scope

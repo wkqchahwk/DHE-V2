@@ -400,6 +400,8 @@ class DHESmokeTest(unittest.TestCase):
         )
 
         self.assertIn(summary["adapter_backend"], {"llama32", "hashed"})
+        self.assertGreater(summary["adapter_output_dim"], 0)
+        self.assertGreater(summary["adapter_probe_vector_dim"], 0)
         self.assertGreaterEqual(summary["records_ingested"], 1)
         self.assertIn("validation", summary)
         self.assertIn("replay", summary)

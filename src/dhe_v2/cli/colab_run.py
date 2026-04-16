@@ -18,10 +18,19 @@ def run_colab_pipeline(
     limit: int = 0,
     question: str = DEFAULT_QUESTION,
     run_sleep: bool = True,
+    require_llama32: bool = False,
 ) -> dict:
     dataset_root = Path(root)
     config = DHEConfig()
     stack = AnsweringStack(config)
+    probe_text = "thalamic workspace predictive routing"
+    probe_vector = stack.vectorizer.encode(probe_text)
+
+    if require_llama32 and stack.vectorizer.backend_name != "llama32":
+        raise RuntimeError(
+            "LLaMA 3.2 backend was required, but the text adapter fell back to "
+            f"'{stack.vectorizer.backend_name}'. Check HF_TOKEN, gated access, and network reachability."
+        )
 
     validation = validate_dataset(dataset_root)
     ingested = stack.ingest_dataset(dataset_root, limit=limit)
@@ -34,6 +43,10 @@ def run_colab_pipeline(
     summary = {
         "dataset_root": str(dataset_root),
         "adapter_backend": stack.vectorizer.backend_name,
+        "adapter_output_dim": int(stack.vectorizer.output_dim),
+        "adapter_probe_text": probe_text,
+        "adapter_probe_vector_dim": len(probe_vector),
+        "adapter_backend_verified": stack.vectorizer.backend_name == "llama32",
         "records_ingested": ingested,
         "validation": validation.to_dict(),
         "replay": replay,
@@ -61,6 +74,11 @@ def main() -> None:
         action="store_true",
         help="Skip the post-ingest sleep consolidation pass.",
     )
+    parser.add_argument(
+        "--require-llama32",
+        action="store_true",
+        help="Fail immediately unless the real llama32 backend is active.",
+    )
     args = parser.parse_args()
 
     summary = run_colab_pipeline(
@@ -68,6 +86,7 @@ def main() -> None:
         limit=args.limit,
         question=args.question,
         run_sleep=not args.skip_sleep,
+        require_llama32=args.require_llama32,
     )
 
     report_path = Path(args.report_out)
@@ -77,6 +96,11 @@ def main() -> None:
     print("DHE-v2 Colab pipeline")
     print(f"dataset_root={summary['dataset_root']}")
     print(f"adapter_backend={summary['adapter_backend']}")
+    print(
+        "adapter_probe="
+        f"vector_dim:{summary['adapter_probe_vector_dim']} "
+        f"verified:{summary['adapter_backend_verified']}"
+    )
     print(
         "validation="
         f"files:{summary['validation']['files_scanned']} "

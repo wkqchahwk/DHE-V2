@@ -56,6 +56,17 @@ You can either:
 - upload one zip file and extract it into `data/inbox`
 - mount Google Drive and point the pipeline at a Drive folder
 
+The starter notebook now supports both:
+
+- one `zip` dataset archive
+- individual files uploaded directly from Colab
+
+When individual files are uploaded, the notebook places them automatically:
+
+- `.md`, `.txt` -> `data/inbox/textbook`
+- `.jsonl` or filenames containing `qa` -> `data/inbox/qa`
+- `.json`, `.csv`, `.tsv` -> `data/inbox/mixed`
+
 ## One-command run
 
 ```bash
@@ -72,6 +83,22 @@ PYTHONPATH=src python -m dhe_v2.cli.colab_run \
   --report-out data/reports/colab_run_summary.json
 ```
 
+## Verify the real LLaMA 3.2 backend first
+
+Before training, verify that the notebook is not silently falling back to the hashed adapter:
+
+```bash
+PYTHONPATH=src python -m dhe_v2.cli.check_llama32 --require-live-backend
+```
+
+If this command exits successfully, the actual `llama32` backend is active.
+
+You can also force the main pipeline to stop unless `llama32` is active:
+
+```bash
+PYTHONPATH=src python -m dhe_v2.cli.colab_run --root data/inbox --require-llama32
+```
+
 ## Output artifacts
 
 - console summary
@@ -80,6 +107,7 @@ PYTHONPATH=src python -m dhe_v2.cli.colab_run \
 The JSON report includes:
 
 - adapter backend used
+- adapter verification status
 - dataset validation counts
 - ingestion count
 - replay summary
