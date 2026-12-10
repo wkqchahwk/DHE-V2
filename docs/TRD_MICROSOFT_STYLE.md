@@ -15,85 +15,85 @@
 
 ## 1. Executive Summary
 
-DHE-v2는 인간 신피질의 국소 시계열 예측과 시상 기반 전역 게이팅을 결합한 비-역전파 학습형 인지 아키텍처다. 본 시스템은 다수의 HTM 기반 피질 모듈, Sparse Global Workspace(SGW)로서의 시상 모듈, 장거리 전달을 담당하는 IP-ESN 백색질, 그리고 수면 재생 기반 해마 모듈을 결합하여 연속 시계열 데이터에 대한 예측, 복원, 맥락 통합을 수행한다.
+DHE-v2 is a non-backprop cognitive architecture that combines local time-series prediction in the human neocortex with thalamus-based global gating. The system joins multiple HTM-based cortical modules, a thalamic module acting as a Sparse Global Workspace (SGW), IP-ESN white matter for long-range transmission, and a hippocampus module driven by sleep replay, in order to predict, reconstruct, and integrate context over continuous time-series data.
 
-본 문서의 목적은 연구 아이디어를 구현 계약으로 변환하는 것이다. 특히 시간 동기화, SDR 인터페이스, 데이터 적재 규격, 학습 책임 분리, 시스템 성능 한계를 명확히 하여 MVP부터 확장 단계까지 일관된 개발 기준을 제공한다.
+The purpose of this document is to turn a research idea into an implementation contract. It pins down time synchronisation, the SDR interface, data ingestion rules, the split of learning responsibility, and system performance limits, so that development from MVP to the scaling phase follows one consistent standard.
 
 ## 2. Problem Statement
 
-기존 대규모 딥러닝 시스템은 높은 표현력을 가지지만, 다음 한계를 가진다.
+Existing large deep learning systems are highly expressive but carry the following limits.
 
-- 연속 시계열의 국소 패턴 기억과 전역 맥락 통합이 하나의 가중치 공간에 과도하게 결합된다.
-- 학습 과정이 역전파와 대규모 배치 업데이트에 강하게 의존한다.
-- 입력 누락, 노이즈, 비동기 이벤트에 대한 구조적 복원력이 제한적이다.
-- 장기 기억 통합과 실시간 처리 경로가 분리되어 있지 않다.
+- Local pattern memory for continuous time series and global context integration are over-coupled inside a single weight space.
+- The learning process depends heavily on backpropagation and large-batch updates.
+- Structural resilience to missing input, noise, and asynchronous events is limited.
+- Long-term memory consolidation is not separated from the real-time processing path.
 
-DHE-v2는 위 문제를 해결하기 위해 `국소 예측`, `전역 게이팅`, `동적 장거리 라우팅`, `수면 재생 기반 통합`을 명시적으로 분리한 아키텍처를 제안한다.
+DHE-v2 proposes an architecture that explicitly separates `local prediction`, `global gating`, `dynamic long-range routing`, and `sleep-replay-based consolidation` in order to address these problems.
 
 ## 3. Goals
 
-- 비-역전파 기반으로 시계열 연속성 학습이 가능한 프로토타입을 구현한다.
-- 희소 분산 표현(SDR)을 전 모듈 간 공통 인터페이스로 사용한다.
-- 시상-SGW를 통해 예측 오차와 중요도 중심의 전역 게이팅을 구현한다.
-- 해마 replay를 통해 offline consolidation 경로를 분리한다.
-- 입력 누락 및 노이즈 조건에서 baseline 대비 높은 복원력을 확보한다.
-- 단일 GPU 환경에서도 실험 가능한 MVP를 우선 완성한다.
+- Implement a prototype capable of learning time-series continuity without backpropagation.
+- Use sparse distributed representations (SDR) as the common interface across all modules.
+- Implement thalamus-SGW global gating driven by prediction error and importance.
+- Separate an offline consolidation path through hippocampal replay.
+- Achieve higher resilience than a baseline under missing input and noise.
+- Complete an MVP that is runnable on a single GPU environment first.
 
 ## 4. Non-Goals
 
-- 생물학적으로 완전한 피질 회로 시뮬레이션 구현
-- 최초 버전에서의 멀티 GPU 분산 학습 완성
-- 최초 버전에서의 멀티모달 production encoder 통합 완료
-- 실시간 서비스 배포 수준의 latency 최적화
-- 외부 생물학 모델의 발화 순서를 완전 재현하는 수준의 정밀 모델링
+- A biologically complete simulation of cortical circuits
+- Multi-GPU distributed training in the first version
+- Full multimodal production encoder integration in the first version
+- Latency optimisation at the level of a real-time service deployment
+- Precision modelling that fully reproduces the firing order of external biological models
 
 ## 5. Scope
 
 ### In Scope
 
-- Dense-to-SDR 인코더
-- HTM 기반 국소 피질 클러스터
-- Sparse Global Workspace 기반 시상 게이팅
-- IP-ESN 기반 백색질 동역학
-- 해마 replay 버퍼 및 sleep consolidation 루프
-- 텍스트 중심 데이터 적재 및 검증 파이프라인
-- synthetic sequence와 text-like corpus 기반 MVP 평가
+- Dense-to-SDR encoder
+- HTM-based local cortical clusters
+- Sparse Global Workspace based thalamic gating
+- IP-ESN based white matter dynamics
+- Hippocampal replay buffer and sleep consolidation loop
+- Text-centred data ingestion and validation pipeline
+- MVP evaluation on synthetic sequences and text-like corpora
 
 ### Out of Scope
 
-- 비디오 및 오디오 production 모델 완전 연동
-- 대규모 분산 인프라 자동화
-- GUI 기반 연구 도구
-- 모델 서빙 API와 운영 모니터링 플랫폼의 완성형 구축
+- Full integration of video and audio production models
+- Large-scale distributed infrastructure automation
+- GUI-based research tooling
+- A finished model serving API and operations monitoring platform
 
 ## 6. Assumptions
 
-- 초기 학습 및 실험 환경은 Google Colab의 단일 A100 GPU를 상정한다.
-- MVP 단계에서는 텍스트 데이터를 우선 대상으로 한다.
-- 상위 dense encoder는 후속 단계에서 교체 가능하며, 현재는 해시 기반 텍스트 벡터화 및 synthetic input으로 대체 가능하다.
-- 시스템의 핵심 리스크는 정확도보다 `타이밍 정합성`과 `모듈 간 인터페이스 안정성`에 있다.
+- Initial training and experiments assume a single A100 GPU on Google Colab.
+- The MVP targets text data first.
+- The upper dense encoder is replaceable in later stages; for now, hashed text vectorisation and synthetic input are acceptable substitutes.
+- The primary risk of the system is not accuracy but `timing consistency` and `interface stability between modules`.
 
 ## 7. Users and Primary Scenarios
 
 ### Primary Users
 
-- 연구 엔지니어
-- 뉴로심볼릭/비-역전파 학습 연구자
-- 고성능 AI 시스템 프로토타이핑 팀
+- Research engineers
+- Neurosymbolic and non-backprop learning researchers
+- Teams prototyping high-performance AI systems
 
 ### Primary Scenarios
 
-- 교과서형 문서와 질의응답형 데이터로 시계열 기억 모델을 학습한다.
-- 일부 입력이 손실된 상황에서 상위 맥락 기반 복원을 수행한다.
-- 수면 replay 이후 예측 안정성과 surprise 감소를 측정한다.
-- SGW 포화, ESN 폭주, replay 붕괴와 같은 실패 패턴을 조기에 진단한다.
+- Train a time-series memory model on textbook-style documents and question-answering data.
+- Perform context-driven reconstruction when part of the input is lost.
+- Measure prediction stability and surprise reduction after sleep replay.
+- Diagnose failure patterns early, such as SGW saturation, ESN runaway, and replay collapse.
 
 ## 8. Functional Requirements
 
 ### FR-1. Common Time Contract
 
-- 시스템은 모든 모듈에 대해 공통 discrete tick을 사용해야 한다.
-- 각 tick은 다음 순서를 반드시 보장해야 한다.
+- The system must use one common discrete tick for every module.
+- Each tick must guarantee the following order.
   1. `sense`
   2. `encode`
   3. `local_predict`
@@ -102,32 +102,32 @@ DHE-v2는 위 문제를 해결하기 위해 `국소 예측`, `전역 게이팅`,
   6. `route`
   7. `commit`
   8. `store`
-- 동일 tick 내에서 후행 phase의 상태를 선행 phase가 읽어서는 안 된다.
+- Within the same tick, an earlier phase must not read state that a later phase writes.
 
 ### FR-2. Common SDR Interface
 
-- 모듈 간 모든 symbolic communication은 SDR로 표현해야 한다.
-- SDR 기본 규격은 다음과 같다.
+- All symbolic communication between modules must be expressed as SDR.
+- The default SDR specification is as follows.
 
 | Property | Requirement |
 | --- | --- |
-| Length | 기본 2048, 구성 가능 |
-| Activity | 기본 1.5%, 구성 가능 |
-| Representation | 오름차순 정렬된 unique integer index |
+| Length | 2048 by default, configurable |
+| Activity | 1.5% by default, configurable |
+| Representation | ascending sorted unique integer indices |
 | Optional Metadata | `phase_tag`, `confidence`, `source_id` |
 
 ### FR-3. Universal Encoder
 
-- 시스템은 dense vector를 SDR로 변환해야 한다.
-- 초기 구현은 deterministic projection + top-k 방식으로 동작해야 한다.
-- 후속 구현은 Triton/CUDA 기반 approximate sparse kernel로 교체 가능해야 한다.
-- encoder는 의미적 근접성을 가능한 유지해야 하나, 장기 시계열 기억 자체를 담당해서는 안 된다.
+- The system must convert dense vectors into SDR.
+- The initial implementation must work with deterministic projection plus top-k selection.
+- A later implementation must be replaceable with a Triton/CUDA based approximate sparse kernel.
+- The encoder must preserve semantic proximity as far as possible, but must not own long-term time-series memory itself.
 
 ### FR-4. Local Cortical Clusters
 
-- 각 클러스터는 이전 SDR 상태를 참조하여 다음 활성 비트를 예측해야 한다.
-- 각 클러스터는 permanence 또는 transition statistics를 온라인으로 업데이트해야 한다.
-- 각 클러스터는 최소한 다음 메트릭을 산출해야 한다.
+- Each cluster must predict the next active bits by referencing the previous SDR state.
+- Each cluster must update permanence or transition statistics online.
+- Each cluster must produce at least the following metrics.
   - local prediction
   - surprise
   - novelty
@@ -135,74 +135,74 @@ DHE-v2는 위 문제를 해결하기 위해 `국소 예측`, `전역 게이팅`,
 
 ### FR-5. Thalamic Sparse Global Workspace
 
-- SGW는 클러스터별 후보 신호를 입력으로 받아 우선순위를 계산해야 한다.
-- 우선순위 계산식은 최소한 다음 요소를 포함해야 한다.
+- SGW must take per-cluster candidate signals as input and compute priorities.
+- The priority computation must include at least the following factors.
   - surprise
   - novelty
   - persistence
-- SGW는 상위 N개 메시지만 선택하여 전역 context SDR로 방송해야 한다.
-- SGW는 최근 history를 추적하여 novelty를 계산할 수 있어야 한다.
+- SGW must select only the top N messages and broadcast them as a global context SDR.
+- SGW must be able to track recent history in order to compute novelty.
 
 ### FR-6. White Matter Routing
 
-- 백색질 모듈은 SGW context를 입력받아 장거리 modulation state를 생성해야 한다.
-- MVP 구현은 ESN reservoir와 intrinsic plasticity를 사용해야 한다.
-- intrinsic plasticity는 target activity를 기준으로 gain/bias를 업데이트해야 한다.
+- The white matter module must take the SGW context as input and produce a long-range modulation state.
+- The MVP implementation must use an ESN reservoir with intrinsic plasticity.
+- Intrinsic plasticity must update gain and bias against a target activity.
 
 ### FR-7. Hippocampal Replay
 
-- 시스템은 각 tick 종료 시 replay event를 저장해야 한다.
-- replay event는 최소한 다음 정보를 포함해야 한다.
+- The system must store a replay event at the end of each tick.
+- A replay event must contain at least the following information.
   - tick
   - phase_tag
   - input_sdr
   - workspace_sdr
   - white_matter_state summary
   - surprise metrics
-- 수면 단계에서는 temporally coherent subsequence를 재생할 수 있어야 한다.
+- During the sleep stage, temporally coherent subsequences must be replayable.
 
 ### FR-8. Dataset Ingestion
 
-- 시스템은 다음 텍스트 파일 형식을 학습 입력으로 허용해야 한다.
+- The system must accept the following text file formats as training input.
   - `.txt`
   - `.md`
   - `.json`
   - `.jsonl`
   - `.csv`
   - `.tsv`
-- 시스템은 다음 스키마를 지원해야 한다.
+- The system must support the following schemas.
   - textbook-style: `text`, `content`, `body`
   - QA-style: `question` + `answer`
   - instruction-style: `instruction` + `output`
-- 시스템은 학습 전 validation report를 생성해야 한다.
+- The system must generate a validation report before training.
 
 ## 9. Non-Functional Requirements
 
 ### NFR-1. Determinism
 
-- 동일 seed, 동일 입력, 동일 구성에서 재현 가능한 결과를 제공해야 한다.
+- Results must be reproducible with the same seed, input, and configuration.
 
 ### NFR-2. Performance
 
-- MVP는 Python 기반 단일 프로세스로 실행 가능해야 한다.
-- 불필요한 `list of list` 구조와 dense mask 생성은 최소화해야 한다.
-- SDR와 context routing은 sparse 친화적으로 구현해야 한다.
-- 이후 GPU 가속을 위해 flat memory layout으로 전환 가능해야 한다.
+- The MVP must run as a single Python process.
+- Unnecessary `list of list` structures and dense mask creation must be minimised.
+- SDR and context routing must be implemented in a sparse-friendly way.
+- The design must be convertible to a flat memory layout for later GPU acceleration.
 
 ### NFR-3. Reliability
 
-- 데이터 적재 단계에서 UTF-8, 스키마, 빈 레코드, 짧은 레코드 검사를 수행해야 한다.
-- 실패 signature는 로깅 또는 측정 가능한 메트릭으로 노출되어야 한다.
+- Data ingestion must check UTF-8 encoding, schema, empty records, and very short records.
+- Failure signatures must be exposed through logging or measurable metrics.
 
 ### NFR-4. Extensibility
 
-- encoder backend는 텍스트, 비디오, 오디오 dense model로 교체 가능해야 한다.
-- white matter는 structural plasticity 실험을 위해 확장 가능해야 한다.
-- replay 로직은 permanence update 외 추가 consolidation policy를 수용할 수 있어야 한다.
+- The encoder backend must be replaceable with text, video, or audio dense models.
+- White matter must be extensible for structural plasticity experiments.
+- Replay logic must accommodate consolidation policies beyond permanence updates.
 
 ### NFR-5. Observability
 
-- 최소한 다음 메트릭은 실험 중 기록 가능해야 한다.
+- At minimum the following metrics must be recordable during experiments.
   - mean surprise
   - workspace sparsity
   - replay buffer size
@@ -279,23 +279,23 @@ flowchart LR
 
 ### Training Data Categories
 
-- 교과서/강의 노트형 장문 텍스트
-- 질의응답형 지식 데이터
-- 혼합 instruction 데이터
+- Long-form textbook and lecture-note text
+- Question-answering style knowledge data
+- Mixed instruction data
 
 ### Data Quality Requirements
 
-- UTF-8 인코딩
-- 빈 레코드 금지
-- 지원 스키마 준수
-- 지나치게 짧은 레코드는 경고 처리
-- JSON/JSONL/CSV/TSV는 명시된 필드명을 가져야 함
+- UTF-8 encoding
+- No empty records
+- Compliance with supported schemas
+- Excessively short records are flagged as warnings
+- JSON/JSONL/CSV/TSV must use the documented field names
 
 ### Data Storage Requirements
 
-- 입력 데이터는 `data/inbox` 아래 유형별 디렉터리에 저장한다.
-- validation 결과는 `data/reports/latest_validation.json`에 기록한다.
-- replay memory는 향후 vector DB 또는 disk-backed storage로 이전 가능해야 한다.
+- Input data lives under `data/inbox` in per-type directories.
+- Validation results are written to `data/reports/latest_validation.json`.
+- Replay memory must be migratable to a vector DB or disk-backed storage later.
 
 ## 13. Performance and Capacity Targets
 
@@ -304,46 +304,46 @@ flowchart LR
 | Metric | Target |
 | --- | --- |
 | SDR size | 2048 |
-| Active ratio | 약 1.5% |
-| Cluster count | 8~32 from MVP experiments |
-| Reservoir dim | 96~128 from MVP experiments |
+| Active ratio | about 1.5% |
+| Cluster count | 8-32 from MVP experiments |
+| Reservoir dim | 96-128 from MVP experiments |
 | Environment | Single A100 or local CPU validation |
 | Data Path | Streaming text ingestion |
 
 ### Capacity Assumptions
 
-- 초기 버전은 수천 개 HTM 모듈이 아니라 제한된 클러스터 수에서 안정성을 검증한다.
-- 대규모 확장 전에는 시간 동기화와 게이팅 안정성이 정확도보다 우선이다.
+- The initial version validates stability on a limited number of clusters rather than thousands of HTM modules.
+- Before large-scale expansion, timing synchronisation and gating stability matter more than accuracy.
 
 ## 14. Evaluation and Success Criteria
 
 ### Success Metrics
 
-- next-step support overlap 향상
-- mean surprise 감소
-- masked input reconstruction 향상
-- replay 이후 performance retention 또는 개선
-- workspace sparsity 유지
-- ESN state stability 유지
+- improved next-step support overlap
+- reduced mean surprise
+- improved masked input reconstruction
+- performance retention or improvement after replay
+- maintained workspace sparsity
+- maintained ESN state stability
 
 ### Minimum MVP Exit Criteria
 
-- synthetic/text-like 입력에서 end-to-end tick loop가 안정적으로 동작한다.
-- 데이터 validation과 training ingestion이 정상 동작한다.
-- replay buffer가 tick 순서를 유지한다.
-- SGW가 모든 tick에서 포화되지 않는다.
-- ESN state가 collapse 또는 divergence 없이 유지된다.
+- The end-to-end tick loop runs stably on synthetic or text-like input.
+- Data validation and training ingestion work correctly.
+- The replay buffer preserves tick order.
+- SGW does not saturate on any tick.
+- ESN state is maintained without collapse or divergence.
 
 ## 15. Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| Phase mismatch between modules | 시스템 전체가 noise amplifier로 붕괴 | strict tick contract, phase ordering, replay phase tag 유지 |
-| SGW saturation | 전역 context가 의미를 잃음 | top-N gating, novelty weighting, persistence control |
-| Encoder collision | 의미 보존 저하 | larger SDR size, better projection kernel, collision metrics |
-| ESN instability | routing path 무력화 또는 폭주 | leak rate/gain clipping/target activity constraints |
-| Replay overfitting | 일반화 저하 | temporally coherent replay, offline-only consolidation, held-out checks |
-| Data schema drift | 학습 품질 불안정 | preflight validation, schema normalization, report artifacts |
+| Phase mismatch between modules | The whole system collapses into a noise amplifier | strict tick contract, phase ordering, replay phase tag preservation |
+| SGW saturation | Global context loses meaning | top-N gating, novelty weighting, persistence control |
+| Encoder collision | Degraded semantic preservation | larger SDR size, better projection kernel, collision metrics |
+| ESN instability | Routing path disabled or runaway | leak rate/gain clipping/target activity constraints |
+| Replay overfitting | Degraded generalisation | temporally coherent replay, offline-only consolidation, held-out checks |
+| Data schema drift | Unstable training quality | preflight validation, schema normalisation, report artefacts |
 
 ## 16. Dependencies
 
@@ -355,9 +355,9 @@ flowchart LR
 
 ## 17. Security and Compliance Considerations
 
-- 본 MVP는 공개 또는 사용자 제공 텍스트 파일을 로컬/Colab 환경에서 처리하는 것을 상정한다.
-- 민감 데이터 사용 시 데이터 반출 금지, 저장 위치 통제, validation artifact 관리가 필요하다.
-- 향후 vector DB 사용 시 데이터 retention policy와 access control을 별도 정의해야 한다.
+- This MVP assumes processing of public or user-provided text files in a local or Colab environment.
+- When sensitive data is used, data egress must be prevented, storage location controlled, and validation artefacts managed.
+- When a vector DB is introduced later, a data retention policy and access control must be defined separately.
 
 ## 18. Testing Strategy
 
@@ -394,20 +394,20 @@ flowchart LR
 
 ## 20. Open Questions
 
-- phase 정보를 SDR 내부 비트에 포함할지, metadata로 유지할지
-- SGW의 broadcast slot 수를 어떤 기준으로 동적으로 조정할지
-- white matter가 context만 라우팅할지 residual까지 포함할지
-- sleep consolidation이 HTM permanence 외 SGW threshold도 조정해야 하는지
-- real dense encoder 연결 시 semantic drift를 어떻게 측정할지
+- Should phase information be carried inside SDR bits or kept as metadata?
+- On what basis should the number of SGW broadcast slots be adjusted dynamically?
+- Should white matter route context only, or include a residual signal?
+- Should sleep consolidation also adjust SGW thresholds beyond HTM permanence?
+- How should semantic drift be measured once a real dense encoder is connected?
 
 ## 21. Decision Log
 
 | Date | Decision |
 | --- | --- |
-| 2026-04-15 | MVP는 텍스트 중심 single-node implementation을 우선한다. |
-| 2026-04-15 | 전체 시스템은 strict tick-based update contract를 따른다. |
-| 2026-04-15 | 데이터 적재는 validation-first workflow를 기본으로 한다. |
-| 2026-04-15 | 내부 표현은 sparse-friendly flat layout을 우선한다. |
+| 2026-04-15 | The MVP prioritises a text-centred single-node implementation. |
+| 2026-04-15 | The whole system follows a strict tick-based update contract. |
+| 2026-04-15 | Data ingestion defaults to a validation-first workflow. |
+| 2026-04-15 | Internal representation prefers a sparse-friendly flat layout. |
 
 ## 22. Appendix
 
@@ -424,8 +424,8 @@ flowchart LR
 
 ### Recommended Next Step
 
-본 TRD 승인 후 즉시 다음 작업으로 이어간다.
+Once this TRD is approved, continue immediately with:
 
-1. reconstruction benchmark 정의
-2. sleep consolidation update rule 명세화
-3. dense encoder adapter를 실제 embedding backend와 연결
+1. define the reconstruction benchmark
+2. specify the sleep consolidation update rule
+3. connect the dense encoder adapter to a real embedding backend
