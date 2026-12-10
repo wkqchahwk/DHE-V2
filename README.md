@@ -308,8 +308,8 @@ python -m dhe_v2.cli.train_text --root data\inbox
 
 If you want to move this repo into Google Colab and start from a runnable notebook, use:
 
-- [docs/COLAB_QUICKSTART.md](C:\Users\danie\OneDrive\Documents\New project\docs\COLAB_QUICKSTART.md)
-- [notebooks/dhe_v2_colab.ipynb](C:\Users\danie\OneDrive\Documents\New project\notebooks\dhe_v2_colab.ipynb)
+- [docs/COLAB_QUICKSTART.md](docs/COLAB_QUICKSTART.md)
+- [notebooks/dhe_v2_colab.ipynb](notebooks/dhe_v2_colab.ipynb)
 
 The Colab runner performs:
 
